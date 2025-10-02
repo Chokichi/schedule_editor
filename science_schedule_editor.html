@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rollover Schedule Editor</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#121821;
+    --card:#1a2330;
+    --grid:#253244;
+    --text:#e6edf3;
+    --muted:#9fb3c8;
+    --accent:#8ab4f8;
+    --accent2:#80eec0;
+    --warn:#ffb86b;
+    --red:#ff6b6b;
+  }
+  /* Light theme overrides */
+  body.theme-light{
+    --bg:#ffffff;
+    --panel:#f6f8fa;
+    --card:#ffffff;
+    --grid:#d0d7de;
+    --text:#0b0f14;
+    --muted:#4b5563;
+    --accent:#2563eb;
+    --accent2:#059669;
+    --warn:#d97706;
+    --red:#dc2626;
+    background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  }
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, Noto Sans, "Apple Color Emoji","Segoe UI Emoji";
+    background:linear-gradient(180deg, #0b0f14 0%, #0d1219 100%);
+    color:var(--text);
+  }
+  body.theme-light{
+    background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  }
+  header{
+    padding:16px 20px;
+    border-bottom:1px solid #1e293b;
+    position:sticky; top:0; z-index:9999;
+    background:rgba(10,14,20,0.9);
+    backdrop-filter: blur(6px);
+  }
+  body.theme-light header{ background:rgba(255,255,255,0.9); border-bottom:1px solid #e5e7eb; }
+  h1{font-size:18px; margin:0 0 6px 0; letter-spacing:0.3px;}
+  .sub{font-size:13px; color:var(--muted);}
+  main{
+    display:grid;
+    grid-template-columns: 300px 1fr;
+    gap:16px;
+    padding:16px;
+  }
+  /* Controls */
+  .panel{
+    background:var(--panel);
+    border:1px solid #1f2937;
+    border-radius:14px;
+    padding:14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+  body.theme-light .panel{ border:1px solid #e5e7eb; }
+  .panel h2{
+    font-size:14px;
+    margin:0 0 10px 0;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.6px;
+  }
+  .control{
+    margin-bottom:14px;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .control label{ font-size:13px; color:var(--muted); }
+  input[type="file"], select, button, .pill{
+    background:#0f1622;
+    color:var(--text);
+    border:1px solid #233146;
+    padding:8px 10px;
+    border-radius:10px;
+    font-size:14px;
+    outline:none;
+  }
+  input[type="text"]{
+    width:100%;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+  .pill.export{ background: #14304f; }
+  body.theme-light input[type="file"], body.theme-light select, body.theme-light button, body.theme-light .pill{
+    background:#ffffff; color:#0b0f14; border:1px solid #d1d5db;
+  }
+  select:disabled, .disabled{ opacity:0.5; cursor:not-allowed; }
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(2, minmax(300px, 1fr));
+    gap:16px;
+  }
+  .editor-card{
+    background:var(--panel);
+    border:1px solid #203045;
+    border-radius:12px;
+    padding:10px;
+    margin-bottom:12px;
+  }
+  .editor-card h3{ margin:4px 8px 8px 8px; font-size:15px; color:var(--muted); }
+  .table-wrap{ overflow:auto; max-height:320px; border:1px solid #233146; border-radius:8px; }
+  table.csv{ width:100%; border-collapse:collapse; font-size:12px; }
+  table.csv th, table.csv td{ border-bottom:1px solid #233146; padding:6px 8px; white-space:nowrap; }
+  table.csv th{ position:sticky; top:0; background:#0d1520; z-index:1; }
+  body.theme-light table.csv th{ background:#f0f4f8; }
+  table.csv input{ width:100%; box-sizing:border-box; font-size:12px; padding:4px 6px; }
+  .slot-tooltip{
+    position:fixed;
+    pointer-events:none;
+    background:rgba(10,14,20,0.95);
+    color:#fff;
+    border:1px solid #233146;
+    border-radius:10px;
+    padding:10px 12px;
+    font-size:14px;
+    line-height:1.35;
+    z-index:1000;
+    max-width:360px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .cycle-btn-inline{ font-size:12px; margin-left:8px; }
+  body.theme-light .slot-tooltip{
+    background:#111827; color:#ffffff; border-color:#374151;
+  }
+  .board{
+    background:var(--card);
+    border:1px solid #203045;
+    border-radius:16px;
+    padding:10px;
+    position:relative;
+    min-height:680px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+  body.theme-light .board{ border:1px solid #d1d5db; }
+  .board h3{
+    margin:4px 8px 8px 8px;
+    font-size:15px;
+    color:var(--muted);
+    letter-spacing:0.4px;
+  }
+
+  /* Schedule grid */
+  .schedule{
+    position:relative;
+    display:block; /* Let children manage their own grid layouts */
+    gap:0;
+    border-radius:10px;
+    overflow:hidden;
+    border:1px solid #2a3c55;
+  }
+  body.theme-light .schedule{ border-color:#d1d5db; }
+  .time-col{
+    background:#0f1722;
+  }
+  body.theme-light .time-col{ background:#f0f4f8; }
+  .day-col{
+    background:linear-gradient(180deg, rgba(32,48,69,0.25), rgba(32,48,69,0.18));
+    border-left:1px solid #223246;
+    position:relative;
+    height:100%;
+  }
+  body.theme-light .day-col{ background:linear-gradient(180deg, rgba(13, 27, 42, 0.06), rgba(13, 27, 42, 0.03)); border-left:1px solid #d0d7de; }
+  .day-header, .time-header{
+    font-size:12px;
+    padding:6px 8px;
+    background:#0d1520;
+    color:var(--muted);
+    border-bottom:1px solid #213247;
+    position:sticky; top:0; z-index:2;
+  }
+  body.theme-light .day-header, body.theme-light .time-header{ background:#f0f4f8; color:#111827; border-bottom:1px solid #d1d5db; }
+  .slot{
+    position:absolute;
+    left:6px; right:6px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.15);
+    box-shadow: 0 8px 16px rgba(0,0,0,0.35);
+    padding:4px 6px;
+    font-size:8px;
+    line-height:1.25;
+    backdrop-filter: blur(2px);
+    overflow:hidden;
+    z-index:2;
+    box-sizing: border-box; /* Ensure height maps exactly to duration without padding/border inflation */
+  }
+  .slot .tag{
+    display:inline-block; font-size:8px; padding:2px 4px; border-radius:999px; border:1px solid rgba(255,255,255,0.18); margin-right:2px;
+    background:rgba(255,255,255,0.06);
+  }
+  .slot small{ color:#e8f0fe; opacity:0.9; }
+  .slot strong{ display:block; margin-bottom:4px; font-size:12px; }
+  .slot .meta{ color: #d7e3ff; opacity:0.9; }
+  .legend{
+    display:flex; gap:8px; flex-wrap:wrap; padding:8px; font-size:12px; color:var(--muted);
+  }
+  .legend .pill{ display:inline-flex; align-items:center; gap:6px; }
+  .swatch{ width:10px; height:10px; border-radius:2px; display:inline-block; border:1px solid rgba(255,255,255,0.25); }
+  .row{ display:grid; grid-template-columns: 60px repeat(5, 1fr); }
+  .tick{
+    font-size:11px; color:var(--muted); padding:2px 6px; border-bottom:1px dashed #2a3c55;
+    height:80px; /* Match JS: DAY_HEIGHT_PX_PER_HOUR = 80 */
+    box-sizing:border-box;
+  }
+  body.theme-light .tick{ border-bottom:1px dashed #d1d5db; color:#4b5563; }
+  .hourline{
+    position:absolute; left:60px; right:0; height:1px; background:rgba(255,255,255,0.06); z-index:1; pointer-events:none;
+  }
+  body.theme-light .hourline{ background:rgba(0,0,0,0.08); }
+  /* Light theme overrides for class slot content */
+  body.theme-light .slot{ color:#111827; }
+  body.theme-light .slot small{ color:#374151; opacity:0.9; }
+  body.theme-light .slot .meta{ color:#374151; opacity:0.9; }
+  body.theme-light .slot .tag{
+    background:rgba(0,0,0,0.06); border-color:rgba(0,0,0,0.18); color:#111827;
+  }
+  .footnote{ font-size:12px; color:var(--muted); margin-top:10px; }
+  .filters{ display:flex; flex-direction:column; gap:10px; }
+  .chips{ display:flex; gap:8px; flex-wrap:wrap; }
+  .chip{
+    background:#0f1824; border:1px solid #233146; padding:6px 8px; border-radius:999px; font-size:12px; cursor:pointer;
+  }
+  .chip.active{ border-color:var(--accent); box-shadow: 0 0 0 2px rgba(138,180,248,0.2) inset; }
+  body.theme-light .chip{ background:#f0f4f8; border:1px solid #d1d5db; color:#111827; }
+  body.theme-light .chip.active{ box-shadow: 0 0 0 2px rgba(37,99,235,0.2) inset; }
+  .two-col{ display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+  .help{ font-size:12px; color:var(--muted); }
+  .hidden{ display:none; }
+  @media (max-width: 1100px){
+    main{ grid-template-columns: 1fr; }
+    .grid{ grid-template-columns: 1fr; }
+  }
+
+  /* Print styles */
+  @media print{
+    header, aside.panel{ display:none !important; }
+    main{ padding:0; }
+    body{ background:white !important; }
+    .board{ break-inside: avoid; box-shadow: none; border-color:#999; min-height:auto; }
+    .schedule{ border-color:#999; }
+    .day-col{ background: none; }
+    .time-header, .day-header{ background:#f2f2f2; color:#000; border-color:#ccc; }
+    .tick{ border-color:#ddd; color:#000; }
+    .hourline{ background:#e5e5e5; }
+    .slot{ box-shadow:none; backdrop-filter:none; }
+    .slot{ outline-width: 1px !important; }
+    .slot .tag{ color:#000 !important; }
+    .slot small{ color:#000 !important; }
+    .slot .meta{ color:#000 !important; }
+  }
+  .print-mono body, body.print-mono{
+    --text:#000000;
+    --panel:#ffffff;
+    --card:#ffffff;
+    --grid:#000000;
+    --muted:#000000;
+  }
+  body.print-mono{
+    background:white !important;
+    color:#000 !important;
+  }
+  body.print-mono .board{ background:#fff; border-color:#000; }
+  body.print-mono .schedule{ border-color:#000; }
+  body.print-mono .day-col{ background:none; border-left:1px solid #000; }
+  body.print-mono .time-header, body.print-mono .day-header{ background:#fff; color:#000; border-color:#000; }
+  body.print-mono .tick{ color:#000; border-bottom:1px dashed #000; }
+  body.print-mono .hourline{ background:#000; opacity:0.1; }
+  body.print-mono .slot{ background:#fff !important; outline:1px solid #000 !important; border-color:#000; color:#000; }
+  body.print-mono .slot .tag{ color:#000 !important; }
+  body.print-mono .slot small{ color:#000 !important; }
+  body.print-mono .slot .meta{ color:#000 !important; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Rollover Schedule Editor</h1>
+    <div class="sub">Import the rollover schedule CSV (e.g., Science Fall 2026.csv), then filter by subject, course, campus, and CRN. Lectures can be shown together or separated by room; labs are split by room.</div>
+  </header>
+
+  <main>
+    <aside class="panel">
+      <h2>Controls</h2>
+      <div class="control">
+        <label for="csvFile">CSV file (Science schedule)</label>
+        <input type="file" id="csvFile" accept=".csv,text/csv" />
+        <div class="help">Flexible headers supported (case-insensitive): Subject/Subj/Dept, Course/Number, CRN, Title, Building+Room or Location, Days & Time (or combined), Campus.</div>
+      </div>
+
+      <div class="control">
+        <label>Lecture vs Lab</label>
+        <div class="two-col">
+          <label><input type="checkbox" id="showLecture" checked /> Show Lectures</label>
+          <label><input type="checkbox" id="showLab" checked /> Show Labs</label>
+        </div>
+        <label style="margin-top:6px;"><input type="checkbox" id="sepLectRooms" /> Separate lectures by room</label>
+        <label style="margin-top:6px;"><input type="checkbox" id="showHidden" /> Show Hidden</label>
+      </div>
+
+      <div class="control">
+        <label>Campus filter</label>
+        <div id="campusChips" class="chips"></div>
+        <div class="help">Click chips to toggle. Empty means "show all".</div>
+      </div>
+
+      <div class="control">
+        <label>Subject filter</label>
+        <div id="subjectChips" class="chips"></div>
+        <div class="help">Examples: CHEM, BIOL, PHYS. Empty means "show all".</div>
+      </div>
+
+      <div class="control">
+        <label>Course filter</label>
+        <div id="courseChips" class="chips"></div>
+        <div class="help">3-digit course numbers (001, 002, 020). Empty means "show all".</div>
+      </div>
+
+      <div class="control">
+        <label>Instructor filter</label>
+        <div id="instructorChips" class="chips"></div>
+        <div class="help">Click chips to filter by instructor. Empty means "show all".</div>
+      </div>
+
+      <div class="control">
+        <label for="crnSelect">CRN filter (multi-select)</label>
+        <select id="crnSelect" multiple size="8" class="disabled" disabled></select>
+        <div class="help">Select none = show all.</div>
+      </div>
+
+      <!-- Removed legacy per-CRN editor; CSV editor card is the sole editing UI. -->
+
+      <div class="control">
+        <label>Selected CRNs</label>
+        <div id="selectedCrnBox" class="chips"></div>
+        <div class="two-col">
+          <button id="undoCrn" class="pill">Undo</button>
+          <button id="clearSelectedCrns" class="pill">Clear Selection</button>
+        </div>
+        <div class="help">Click a CRN chip to remove it.</div>
+      </div>
+
+      <div class="control">
+        <button id="resetFilters">Reset Filters</button>
+      </div>
+      <div class="control">
+        <button id="newClass" class="pill">New Class</button>
+        <button id="openCsvEditor">Edit Table</button>
+        <button id="exportCsv" class="pill export">Export CSV</button>
+        <label style="display:inline-flex; gap:6px; align-items:center; font-size:12px;">
+          <input type="checkbox" id="exportSelectedOnly" checked /> Export only selected/filtered
+        </label>
+      </div>
+
+      <div class="control">
+        <label><input type="checkbox" id="printMonochrome" /> Print in black & white</label>
+        <button id="printSchedule">Print Schedule (PDF)</button>
+        <div class="help">Use B&W for clearer physical prints.</div>
+      </div>
+
+      <div class="control">
+        <label><input type="checkbox" id="toggleLight" /> Light mode</label>
+        <div class="help">Switch palette for on-screen viewing.</div>
+      </div>
+    </aside>
+
+    <section class="grid">
+      <div id="editTableCard" class="editor-card hidden" style="grid-column: 1 / -1;">
+        <h3>Edit Courses (CSV-like)</h3>
+        <div class="help">Edit values then click Save. Days should be like MTWRF, Time like 10:10AM - 11:00AM. Online rows (XX) without rooms are ignored.</div>
+        <div class="table-wrap">
+          <table class="csv" id="csvEditor"></table>
+        </div>
+        <div class="two-col" style="margin-top:8px;">
+          <button id="saveCsvEdits" class="pill">Save</button>
+          <button id="closeCsvEditor" class="pill">Close</button>
+        </div>
+      </div>
+      <div id="newClassCard" class="editor-card hidden" style="grid-column: 1 / -1;">
+        <h3>New Class</h3>
+        <div class="help">Fill all fields. Subject=4 letters, Course=1–3 digits, CRN defaults to 99999.</div>
+        <div class="table-wrap">
+          <table class="csv" id="newClassEditor"></table>
+        </div>
+        <div class="two-col" style="margin-top:8px;">
+          <button id="saveNewClass" class="pill">Save</button>
+          <button id="closeNewClass" class="pill">Cancel</button>
+        </div>
+      </div>
+      <div class="board">
+        <h3>Lectures (All Rooms) <button class="pill cycle-btn-inline" data-cycle="lectures">Cycle Order</button></h3>
+        <div id="board-lectures" class="schedule"></div>
+      </div>
+
+      <div class="board">
+        <h3>Chemistry Lab — JM 219 <button class="pill cycle-btn-inline" data-cycle="JM219">Cycle Order</button></h3>
+        <div id="board-JM219" class="schedule"></div>
+      </div>
+
+      <div class="board">
+        <h3>Chemistry Lab — JM 220 <button class="pill cycle-btn-inline" data-cycle="JM220">Cycle Order</button></h3>
+        <div id="board-JM220" class="schedule"></div>
+      </div>
+
+      <div class="board">
+        <h3>Chemistry Lab — JM 221 <button class="pill cycle-btn-inline" data-cycle="JM221">Cycle Order</button></h3>
+        <div id="board-JM221" class="schedule"></div>
+      </div>
+
+      <div class="board">
+        <h3>Biology Lab — JM 119 <button class="pill cycle-btn-inline" data-cycle="JM119">Cycle Order</button></h3>
+        <div id="board-JM119" class="schedule"></div>
+      </div>
+
+      <div class="board">
+        <h3>Biology Lab — JM 120 <button class="pill cycle-btn-inline" data-cycle="JM120">Cycle Order</button></h3>
+        <div id="board-JM120" class="schedule"></div>
+      </div>
+
+      <div class="board">
+        <h3>Biology Lab — JM 121 <button class="pill cycle-btn-inline" data-cycle="JM121">Cycle Order</button></h3>
+        <div id="board-JM121" class="schedule"></div>
+      </div>
+
+      <div class="board">
+        <h3>Biology Lab — JM 122 <button class="pill cycle-btn-inline" data-cycle="JM122">Cycle Order</button></h3>
+        <div id="board-JM122" class="schedule"></div>
+      </div>
+
+      <div class="board">
+        <h3>Biology Lab — JM 123 <button class="pill cycle-btn-inline" data-cycle="JM123">Cycle Order</button></h3>
+        <div id="board-JM123" class="schedule"></div>
+      </div>
+
+      <div class="board" id="board-TCCB228-wrap">
+        <h3>Lab — TCC B228 <button class="pill cycle-btn-inline" data-cycle="TCCB228">Cycle Order</button></h3>
+        <div id="board-TCCB228" class="schedule"></div>
+      </div>
+
+      <div class="board" id="board-HACE77-wrap">
+        <h3>Lab — HAC E77 <button class="pill cycle-btn-inline" data-cycle="HACE77">Cycle Order</button></h3>
+        <div id="board-HACE77" class="schedule"></div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(function(){
+  // ----- Utilities -----
+  const DAYS = ["M","T","W","R","F"]; // Mon..Fri (R=Thu)
+  const DAY_LABELS = {M:"Mon",T:"Tue",W:"Wed",R:"Thu",F:"Fri"};
+  const DEBUG_PARSER = true;
+  const dbg = (...args) => { if(DEBUG_PARSER) console.log('[SV]', ...args); };
+
+  // Visual scale settings:
+  const DEFAULT_PX_PER_HOUR = 80; // 1 hour height
+  let PX_PER_HOUR = DEFAULT_PX_PER_HOUR; // runtime-adjustable (e.g., for print)
+  const DAY_START_MIN = 8*60;  // 8:00
+  const DAY_END_MIN   = 22*60; // 22:00
+
+  const byId = id => document.getElementById(id);
+  const boards = {
+    lectures: byId("board-lectures"),
+    JM219:    byId("board-JM219"),
+    JM220:    byId("board-JM220"),
+    JM221:    byId("board-JM221"),
+    JM119:    byId("board-JM119"),
+    JM120:    byId("board-JM120"),
+    JM121:    byId("board-JM121"),
+    JM122:    byId("board-JM122"),
+    JM123:    byId("board-JM123"),
+    TCCB228:  byId("board-TCCB228"),
+    HACE77:   byId("board-HACE77")
+  };
+  // Dynamic lecture room boards
+  const dynamicLectureBoards = new Map(); // key: room label => {wrap:HTMLElement, container:HTMLElement}
+
+  // State
+  let allRows = [];
+  let campuses = new Set();
+  let crns = new Set();
+  let courses = new Set();
+  let subjects = new Set();
+  const crnToMeta = new Map(); // CRN -> { courseLabel, campusLabel }
+  const crnGroups = new Map(); // groupId -> Set<CRN>
+  const crnToGroupId = new Map(); // CRN -> groupId (if in a double group)
+  let nextRowId = 1; // unique row ids to distinguish lecture vs lab with same CRN
+  // (Removed legacy lab editor state)
+
+  const state = {
+    showLecture:true,
+    showLab:true,
+    campusAllow: new Set(), // empty => no restriction
+    crnAllow: new Set(),    // empty => no restriction
+    courseAllow: new Set(), // empty => no restriction
+    subjectAllow: new Set(), // empty => no restriction
+    instructorAllow: new Set(), // empty => no restriction
+    selectedCrns: new Set(), // chosen via chips
+    undoStack: [],           // stack of actions for Undo
+    separateLectureRooms:false,
+    showHidden:false,        // if true, show hidden courses on schedule
+  };
+
+  // ----- CSV Parsing (robust-ish) -----
+  function parseCSV(text){
+    const rows = [];
+    let i=0, field="", row=[], inQuotes=false;
+    while(i < text.length){
+      const c = text[i];
+      if(inQuotes){
+        if(c === '"'){
+          if(text[i+1] === '"'){ field += '"'; i+=2; continue; }
+          inQuotes = false; i++; continue;
+        }else{
+          field += c; i++; continue;
+        }
+      }else{
+        if(c === '"'){ inQuotes = true; i++; continue; }
+        if(c === ','){ row.push(field.trim()); field=""; i++; continue; }
+        if(c === '\r'){ i++; continue; }
+        if(c === '\n'){ row.push(field.trim()); rows.push(row); row=[]; field=""; i++; continue; }
+        field += c; i++;
+      }
+    }
+    if(field.length || row.length){ row.push(field.trim()); rows.push(row); }
+    return rows;
+  }
+
+  function headerIndexMap(header){
+    const map = {};
+    header.forEach((h,idx)=>{
+      // Strip potential BOM and normalize header keys for robust matching
+      const norm = String(h).replace(/^\uFEFF/, '');
+      const k = norm.toLowerCase().replace(/\s+/g,'').replace(/[()]/g,'');
+      map[k] = idx;
+    });
+    dbg('Header row:', header);
+    dbg('Header map:', map);
+    return map;
+  }
+
+  function findFirstIndex(indexMap, keys){
+    for(const k of keys){ if(indexMap[k] != null) return indexMap[k]; }
+    return null;
+  }
+
+  function getCell(row, map, keys){
+    for(const key of keys){ const idx = map[key]; if(idx != null) return row[idx] || ""; }
+    return "";
+  }
+
+  function timeToMinutes(t){ // "10:10AM", "1:00PM"
+    const m = t.trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])$/);
+    if(!m) return null;
+    let hh = parseInt(m[1],10);
+    const mm = parseInt(m[2],10);
+    const ampm = m[3].toUpperCase();
+    if(ampm === "PM" && hh !== 12) hh += 12;
+    if(ampm === "AM" && hh === 12) hh = 0;
+    return hh*60 + mm;
+  }
+
+  function parseDays(dstr){
+    // e.g., "MWF", "TR", "MTWRF"
+    const set = new Set();
+    if(!dstr) return set;
+    for(const ch of dstr.replace(/\s+/g,'')){
+      if(DAYS.includes(ch)) set.add(ch);
+    }
+    return set;
+  }
+
+  // Normalize and extract a strict 4-letter subject and 3-digit course number
+  function normalizeSubjectCourse(rawSubject, rawCourse, rawTitle){
+    const sRaw = (rawSubject || "").trim().toUpperCase();
+    const cRaw = (rawCourse || "").trim();
+    const tRaw = (rawTitle || "").trim().toUpperCase();
+
+    const pad3 = (n) => String(n).padStart(3,'0');
+
+    // Case 1: subject and course provided cleanly
+    if(/^[A-Z]{4}$/.test(sRaw) && /^\d{1,3}$/.test(cRaw)){
+      return { subj: sRaw, courseNum: pad3(cRaw) };
+    }
+
+    // Case 2: combined in subject (e.g., "CHEM 111" or "CHEM-111")
+    let m = sRaw.match(/^([A-Z]{4})\s*[-\s]*\s*(\d{1,3})/);
+    if(m){
+      return { subj: m[1], courseNum: pad3(m[2]) };
+    }
+
+    // Case 3: combined in course (e.g., "CHEM111")
+    m = cRaw.toUpperCase().match(/^([A-Z]{4})\s*[-\s]*\s*(\d{1,3})/);
+    if(m){
+      return { subj: m[1], courseNum: pad3(m[2]) };
+    }
+
+    // Case 4: numeric course with valid 4-letter subject
+    m = cRaw.match(/^(\d{1,3})/);
+    if(/^[A-Z]{4}$/.test(sRaw) && m){
+      return { subj: sRaw, courseNum: pad3(m[1]) };
+    }
+
+    // Case 5: extract from title (e.g., "CHEM-112 General Chemistry II")
+    m = tRaw.match(/\b([A-Z]{4})\s*[-\s]?\s*(\d{1,3})\b/);
+    if(m){
+      return { subj: m[1], courseNum: pad3(m[2]) };
+    }
+
+    // If nothing matched, return null to signal invalid row
+    return null;
+  }
+
+  // Dedicated parser for combined "Subject Course" column where subject comes first, then space, then course number
+  function parseSubjectCourseCombined(text){
+    const v = (text||"").toString().trim().toUpperCase();
+    // Strict: 4 letters, space(s), then 1-3 digits (ignore trailing letters like L)
+    const m = v.match(/^([A-Z]{4})\s+(\d{1,3})/);
+    if(!m) return null;
+    return { subj: m[1], courseNum: String(m[2]).padStart(3,'0') };
+  }
+
+  function inferIsLab(title, room, scheduleRow){
+    // Consider it a lab if title contains "lab"
+    // Also consider CHEM 020 OH entries as labs (hands-on/online hybrid). We'll detect "OL" or "OH" tags in Title.
+    const t = (title||"").toLowerCase();
+    if(t.includes("lab")) return true;
+    if(t.includes("(lab)")) return true;
+    if(t.includes(" ol") || t.includes("(ol)") || t.includes("oh")) return true;
+    
+    // Don't use room-based detection here; it will be handled by CRN-duration analysis after all rows are loaded
+    return false;
+  }
+  
+  function identifyLabsByCrnDuration(){
+    // After all rows are loaded, identify labs by CRN+duration:
+    // Labs share a CRN with a lecture but have longer duration (>= 170 minutes = 2h 50m)
+    const crnToRows = new Map();
+    
+    // Group all rows by CRN
+    for(const r of allRows){
+      if(!crnToRows.has(r.CRN)) crnToRows.set(r.CRN, []);
+      crnToRows.get(r.CRN).push(r);
+    }
+    
+    // For each CRN with multiple entries, identify which are labs
+    for(const [crn, rows] of crnToRows.entries()){
+      if(rows.length < 2) continue; // Single entry, can't determine by duration comparison
+      
+      // Sort by duration (shortest first)
+      const sorted = rows.slice().sort((a,b) => (a.EndMin - a.StartMin) - (b.EndMin - b.StartMin));
+      const shortestDuration = sorted[0].EndMin - sorted[0].StartMin;
+      
+      // Mark entries that are longer than the shortest as labs (unless already marked by title)
+      // Labs have duration >= 170 min (2h 50m), lectures are typically < 170 min
+      for(const r of rows){
+        const duration = r.EndMin - r.StartMin;
+        if(duration >= 170 && duration > shortestDuration && !r.__isLab){
+          // This is likely a lab: same CRN, longer duration, and >= 2h50m
+          r.__isLab = true;
+          console.log('Identified lab by duration:', {CRN: crn, Subject: r.Subject, Course: r.Course, Room: r.Room, Duration: duration, ShortestDuration: shortestDuration});
+        }
+      }
+    }
+  }
+
+  function colorFor(crn){
+    // Deterministic pastel-ish color per CRN
+    let x = 0;
+    for(let i=0;i<crn.length;i++){ x = (x*131 + crn.charCodeAt(i)) % 360; }
+    return `hsl(${x}, 65%, 55%)`;
+  }
+
+  // ----- Editor helpers -----
+  function minutesToTimeString(total){
+    const hh = Math.floor(total/60);
+    const mm = total % 60;
+    const ampm = hh >= 12 ? 'PM' : 'AM';
+    const h12 = ((hh+11)%12)+1;
+    const mmStr = String(mm).padStart(2,'0');
+    return `${h12}:${mmStr}${ampm}`;
+  }
+
+  function getSelectedSingleCrn(){
+    return state.selectedCrns.size === 1 ? [...state.selectedCrns][0] : null;
+  }
+
+  function daysStringFromEditor(){
+    const days = ['M','T','W','R','F'];
+    let s = '';
+    for(const d of days){
+      const el = byId(`editDay_${d}`);
+      if(el && el.checked) s += d;
+    }
+    return s;
+  }
+
+  function setEditorFromDaysString(ds){
+    const set = new Set((ds||'').replace(/\s+/g,'').split(''));
+    for(const d of ['M','T','W','R','F']){
+      const el = byId(`editDay_${d}`);
+      if(el) el.checked = set.has(d);
+    }
+  }
+
+  // Build empty schedules
+  function buildBaseSchedule(container){
+    container.innerHTML = "";
+    // Headers row
+    const dayHeaders = document.createElement("div");
+    dayHeaders.className = "row";
+    const timeHead = document.createElement("div");
+    timeHead.className = "time-header";
+    timeHead.textContent = "Time";
+    dayHeaders.appendChild(timeHead);
+    for(const d of DAYS){
+      const dh = document.createElement("div");
+      dh.className = "day-header";
+      dh.textContent = DAY_LABELS[d];
+      dayHeaders.appendChild(dh);
+    }
+    container.appendChild(dayHeaders);
+
+    // Body columns wrapper
+    const body = document.createElement("div");
+    body.className = "schedule-body";
+    body.style.position = "relative";
+    body.style.display = "grid";
+    body.style.gridTemplateColumns = "60px repeat(5, 1fr)";
+    body.style.height = ((DAY_END_MIN - DAY_START_MIN)/60 * PX_PER_HOUR) + "px";
+    container.appendChild(body);
+
+    // Time ticks column
+    const timeCol = document.createElement("div");
+    timeCol.className = "time-col";
+    timeCol.style.position = "relative";
+    body.appendChild(timeCol);
+
+    // Add ticks each hour
+    for(let m = DAY_START_MIN; m <= DAY_END_MIN; m+=60){
+      const tick = document.createElement("div");
+      tick.className = "tick";
+      tick.style.height = PX_PER_HOUR + "px";
+      const hh = Math.floor(m/60);
+      const ampm = hh >= 12 ? "PM" : "AM";
+      const h12 = ((hh+11)%12)+1;
+      tick.textContent = `${h12}:00 ${ampm}`;
+      timeCol.appendChild(tick);
+    }
+
+    // Day columns
+    const dayCols = {};
+    for(const d of DAYS){
+      const dc = document.createElement("div");
+      dc.className = "day-col";
+      dc.style.position = "relative";
+      dc.style.minWidth = 0; // allow equal fraction widths
+      body.appendChild(dc);
+      dayCols[d] = dc;
+    }
+
+    // hour lines (inside the body so alignment matches columns)
+    for(let m = DAY_START_MIN; m < DAY_END_MIN; m+=60){
+      const y = (m - DAY_START_MIN)/60 * PX_PER_HOUR;
+      const line = document.createElement("div");
+      line.className = "hourline";
+      line.style.top = y + "px";
+      body.appendChild(line);
+    }
+    return dayCols;
+  }
+
+  function clearBoards(){
+    for(const key of Object.keys(boards)){
+      buildBaseSchedule(boards[key]);
+    }
+  }
+
+  // Cycle order (z-index) for all slots in a schedule
+  function cycleBoardOrder(boardKey){
+    // Handle both static boards and dynamic boards
+    let cont;
+    if(boardKey.startsWith('dyn-')){
+      // Dynamic board: find by data-board-key attribute
+      cont = document.querySelector(`.schedule[data-board-key="${boardKey}"]`);
+    }else{
+      // Static board
+      cont = boards[boardKey];
+    }
+    if(!cont) return;
+    
+    const body = cont.querySelector('.schedule-body');
+    if(!body) return;
+    // Group slots by CRN
+    const allSlots = [...body.querySelectorAll('.slot')];
+    if(allSlots.length <= 1) return;
+    const groups = new Map(); // z-index -> array of slots
+    const ziToCrns = new Map(); // z-index -> set of CRNs
+    for(const el of allSlots){
+      const zi = parseInt(window.getComputedStyle(el).zIndex || el.style.zIndex || '2', 10) || 2;
+      if(!groups.has(zi)) groups.set(zi, []);
+      groups.get(zi).push(el);
+    }
+    // Determine bottom->top stack levels
+    const levels = [...groups.keys()].sort((a,b)=> a - b);
+    if(levels.length === 0) return;
+    const minZi = levels[0];
+    const maxZi = levels[levels.length-1];
+    // Shift: every level increments by 1; top level wraps to bottom (minZi)
+    for(const zi of levels){
+      const newZi = (zi === maxZi) ? minZi : zi + 1;
+      for(const el of groups.get(zi)){
+        el.style.zIndex = String(newZi);
+      }
+    }
+  }
+
+  function withinFilters(row, ignoreHidden = false){
+    const isLab = row.__isLab;
+    if(isLab && !state.showLab) return false;
+    if(!isLab && !state.showLecture) return false;
+
+    // Hidden filter: if row is hidden and showHidden is false, exclude it (unless ignoreHidden is true for edit table)
+    if(!ignoreHidden && row.__hidden && !state.showHidden) return false;
+
+    // Campus filter: if campusAllow not empty, must be included
+    if(state.campusAllow.size > 0){
+      if(!state.campusAllow.has(row.Campus.toUpperCase())) return false;
+    }
+    // Subject filter
+    if(state.subjectAllow.size > 0){
+      if(!state.subjectAllow.has((row.Subject||"").toUpperCase())) return false;
+    }
+    // Course filter
+    if(state.courseAllow.size > 0){
+      const lbl = String(row.Course).padStart(3,'0');
+      if(!state.courseAllow.has(lbl)) return false;
+    }
+    // Instructor filter
+    if(state.instructorAllow.size > 0){
+      const instr = (row.Instructor||"").trim();
+      if(!instr || !state.instructorAllow.has(instr)) return false;
+    }
+    // CRN filter
+    if(state.crnAllow.size > 0){
+      if(!state.crnAllow.has(row.CRN)) return false;
+    }
+    return true;
+  }
+
+  function placeSlot(dayCols, row, tagText, zIndexVal){
+    // row has: Subject, Course, CRN, Title, Building, Room, Days, StartMin, EndMin, Campus, __color
+    const durMin = row.EndMin - row.StartMin;
+    const top = (row.StartMin - DAY_START_MIN)/60 * PX_PER_HOUR;
+    const height = (durMin/60) * PX_PER_HOUR;
+    const div = document.createElement("div");
+    div.className = "slot";
+    div.dataset.crn = row.CRN;
+    div.style.top = Math.max(0, top) + "px";
+    div.style.height = Math.max(18, height) + "px";
+    div.style.background = row.__bg || "rgba(255,255,255,0.06)";
+    div.style.borderColor = "rgba(0,0,0,0.3)";
+    div.style.outline = `2px solid ${row.__color}`;
+    div.style.outlineOffset = "-2px";
+    if(zIndexVal != null){ div.style.zIndex = String(zIndexVal); }
+
+    const instrTag = row.Instructor ? `<span class=\"tag\">${row.Instructor}</span>` : '';
+    div.innerHTML = `
+      <strong>${row.Subject} ${row.Course}</strong>
+      <div class="meta"><span class="tag">${row.CRN} ${row.Room}</span>${instrTag}</div>
+      <small>${row.DispTime}</small>
+      <small>${row.Campus}</small>
+    `;
+    // Tooltip for full details (attach to each cloned slot)
+    function attachTooltip(node){
+      const tooltipHtml = `
+        <div><strong style="font-size:16px;">${row.Subject} ${row.Course}${row.__isLab?' — Lab':''}</strong></div>
+        <div style="margin-top:4px;">${row.Title || ''}</div>
+        <div style="margin-top:6px;">CRN: ${row.CRN} • ${row.Campus}${row.Instructor ? ` • ${row.Instructor}` : ''}</div>
+        <div>${row.Building} ${row.Room} • ${row.Days || ''} ${row.DispTime}</div>
+      `;
+      let tip;
+      node.addEventListener('mouseenter', ()=>{
+        tip = document.createElement('div');
+        tip.className = 'slot-tooltip';
+        tip.innerHTML = tooltipHtml;
+        document.body.appendChild(tip);
+        const pad = 10;
+        const rect = node.getBoundingClientRect();
+        let x = rect.right + pad;
+        let y = rect.top;
+        const vw = window.innerWidth, vh = window.innerHeight;
+        if(x + 380 > vw) x = rect.left - 380 - pad;
+        if(y + 180 > vh) y = Math.max(8, vh - 200);
+        tip.style.left = Math.max(8, x) + 'px';
+        tip.style.top = Math.max(8, y) + 'px';
+      });
+      node.addEventListener('mouseleave', ()=>{
+        if(tip && tip.parentElement){ tip.parentElement.removeChild(tip); tip = null; }
+      });
+    }
+    const ds = parseDays(row.Days);
+    for(const d of ds){
+      const clone = div.cloneNode(true);
+      if(zIndexVal != null){ clone.style.zIndex = String(zIndexVal); }
+      attachTooltip(clone);
+      dayCols[d].appendChild(clone);
+    }
+  }
+
+  function render(){
+    console.log('=== render START ===');
+    console.log('allRows.length:', allRows.length);
+    // If there are no explicitly selected CRNs, derive crnAllow from the pool selection (empty set -> show all)
+    if(state.selectedCrns.size === 0 && state.crnAllow.size > 0){
+      // keep existing behavior if user has some crnAllow set via other means
+    }
+
+    // Build base schedules once per board
+    let colsLect = null;
+    // Always start with a clean slate for dynamic lecture boards
+    for(const {wrap} of dynamicLectureBoards.values()){
+      if(wrap && wrap.parentElement) wrap.parentElement.removeChild(wrap);
+    }
+    dynamicLectureBoards.clear();
+
+    if(!state.separateLectureRooms){
+      colsLect = buildBaseSchedule(boards.lectures);
+      const lectWrap = boards.lectures.closest && boards.lectures.closest('.board');
+      if(lectWrap) lectWrap.style.display = '';
+    }else{
+      const lectWrap = boards.lectures.closest && boards.lectures.closest('.board');
+      if(lectWrap) lectWrap.style.display = 'none';
+    }
+    const cols219  = buildBaseSchedule(boards.JM219);
+    const cols220  = buildBaseSchedule(boards.JM220);
+    const cols221  = buildBaseSchedule(boards.JM221);
+    const cols119  = buildBaseSchedule(boards.JM119);
+    const cols120  = buildBaseSchedule(boards.JM120);
+    const cols121  = buildBaseSchedule(boards.JM121);
+    const cols122  = buildBaseSchedule(boards.JM122);
+    const cols123  = buildBaseSchedule(boards.JM123);
+    const colsTCC  = buildBaseSchedule(boards.TCCB228);
+    const colsHAC  = buildBaseSchedule(boards.HACE77);
+
+    // Place — ensure stacking baseline by CRN (lowest CRN on bottom)
+    const rowsToPlace = allRows.slice().sort((a,b)=> Number(a.CRN) - Number(b.CRN));
+    // Assign base z-index per CRN group (higher CRN => higher z)
+    const crnToZ = new Map();
+    let baseZi = 10; // start baseline
+    for(const r of rowsToPlace){
+      if(!crnToZ.has(r.CRN)) crnToZ.set(r.CRN, baseZi++);
+    }
+    let placedCount = 0;
+    const placedCRNs = new Map(); // Track how many times each CRN is placed
+    for(const r of rowsToPlace){
+      if(!withinFilters(r)) continue;
+      placedCount++;
+      placedCRNs.set(r.CRN, (placedCRNs.get(r.CRN) || 0) + 1);
+
+      const tag = r.__isLab ? "Lab" : "Lecture";
+      if(!r.__isLab){
+        if(!state.separateLectureRooms){
+          placeSlot(colsLect, r, tag, crnToZ.get(r.CRN));
+        }else{
+          // Create/get dynamic board per lecture room
+          const roomLbl = `${r.Building} ${r.Room}`.trim();
+          let boardRef = dynamicLectureBoards.get(roomLbl);
+          if(!boardRef){
+            const sectionGrid = document.querySelector('section.grid');
+            const wrap = document.createElement('div');
+            wrap.className = 'board';
+            const h3 = document.createElement('h3');
+            h3.textContent = `Lecture — ${roomLbl} `;
+            // Add Cycle Order button for dynamic lecture boards
+            const cycleBtn = document.createElement('button');
+            cycleBtn.className = 'pill cycle-btn-inline';
+            cycleBtn.textContent = 'Cycle Order';
+            cycleBtn.dataset.cycle = `dyn-${roomLbl.replace(/\s+/g,'-')}`;
+            h3.appendChild(cycleBtn);
+            const container = document.createElement('div');
+            container.className = 'schedule';
+            container.dataset.boardKey = `dyn-${roomLbl.replace(/\s+/g,'-')}`; // Add board key for cycling
+            wrap.appendChild(h3);
+            wrap.appendChild(container);
+            sectionGrid.appendChild(wrap);
+            const cols = buildBaseSchedule(container);
+            boardRef = {wrap, container, cols};
+            dynamicLectureBoards.set(roomLbl, boardRef);
+          }
+          placeSlot(boardRef.cols, r, tag, crnToZ.get(r.CRN));
+        }
+      }else{
+        const room = (r.Room||"").toUpperCase().replace(/\s+/g,'');
+        const campus = (r.Campus||"").toUpperCase();
+        const zi = crnToZ.get(r.CRN);
+        // Determine lab type tag based on room
+        let labTag = tag; // default "Lab"
+        if(room === "JM219" || room === "JM220" || room === "JM221") labTag = "Chem Lab";
+        else if(room === "JM119" || room === "JM120" || room === "JM121" || room === "JM122" || room === "JM123") labTag = "Bio Lab";
+        
+        if(room === "JM219") placeSlot(cols219, r, labTag, zi);
+        else if(room === "JM220") placeSlot(cols220, r, labTag, zi);
+        else if(room === "JM221") placeSlot(cols221, r, labTag, zi);
+        else if(room === "JM119") placeSlot(cols119, r, labTag, zi);
+        else if(room === "JM120") placeSlot(cols120, r, labTag, zi);
+        else if(room === "JM121") placeSlot(cols121, r, labTag, zi);
+        else if(room === "JM122") placeSlot(cols122, r, labTag, zi);
+        else if(room === "JM123") placeSlot(cols123, r, labTag, zi);
+        else if(campus === "TCC" && (room === "B228" || room === "TCCB228")) placeSlot(colsTCC, r, tag, zi);
+        else if(campus === "HAC" && (room === "E77" || room === "HACE77")) placeSlot(colsHAC, r, tag, zi);
+        // Other lab rooms are ignored from the dedicated lab boards.
+      }
+    }
+
+    // Show/hide lab boards
+    function getBoardWrap(container){ return container ? (container.closest && container.closest('.board')) || container.parentElement : null; }
+    const boardKeys = ['JM219','JM220','JM221','JM119','JM120','JM121','JM122','JM123','TCCB228','HACE77'];
+    if(state.selectedCrns.size > 0){
+      // compute selected course labels
+      const selectedCourseLabels = new Set();
+      for(const c of state.selectedCrns){
+        const row = allRows.find(r => r.CRN === c);
+        if(row){ selectedCourseLabels.add(String(row.Course).padStart(3,'0')); }
+      }
+      const neededBoards = new Set();
+      for(const r of allRows){
+        if(!r.__isLab) continue;
+        const courseLbl = String(r.Course).padStart(3,'0');
+        if(!selectedCourseLabels.has(courseLbl)) continue;
+        const room = (r.Room||'').toUpperCase().replace(/\s+/g,'');
+        const campus = (r.Campus||'').toUpperCase();
+        if(room === 'JM219' || room === 'JM220' || room === 'JM221' || room === 'JM119' || room === 'JM120' || room === 'JM121' || room === 'JM122' || room === 'JM123') neededBoards.add(room);
+        else if(campus === 'TCC' && (room === 'B228' || room === 'TCCB228')) neededBoards.add('TCCB228');
+        else if(campus === 'HAC' && (room === 'E77' || room === 'HACE77')) neededBoards.add('HACE77');
+      }
+      for(const key of boardKeys){
+        const wrap = getBoardWrap(boards[key]);
+        if(!wrap) continue;
+        wrap.style.display = neededBoards.has(key) ? '' : 'none';
+      }
+    }else{
+      // fallback: show boards that currently have slots placed
+      for(const key of boardKeys){
+        const wrap = getBoardWrap(boards[key]);
+        if(!wrap) continue;
+        const hasSlots = boards[key].querySelector('.slot') != null;
+        wrap.style.display = hasSlots ? '' : 'none';
+      }
+    }
+    console.log('Placed', placedCount, 'slots total');
+    console.log('CRNs placed more than once:', [...placedCRNs.entries()].filter(([crn, count]) => count > 1));
+    console.log('=== render END ===');
+  }
+
+  function buildCampusChips(){
+    const wrap = byId("campusChips");
+    wrap.innerHTML = "";
+    const sorted = [...campuses].sort();
+    sorted.forEach(c => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = c;
+      chip.dataset.campus = c;
+      chip.addEventListener("click", ()=>{
+        if(state.campusAllow.has(c)){ state.campusAllow.delete(c); chip.classList.remove("active"); }
+        else { state.campusAllow.add(c); chip.classList.add("active"); }
+        buildInstructorChips(); // Campus selection affects available instructors
+        buildCRNSelect();
+        render();
+      });
+      wrap.appendChild(chip);
+    });
+  }
+
+  function buildCourseChips(){
+    const wrap = byId("courseChips");
+    wrap.innerHTML = "";
+    // Derive available courses based on selected subjects (if any)
+    const available = new Set();
+    const restrictSubjects = state.subjectAllow.size > 0;
+    for(const r of allRows){
+      const subjOk = !restrictSubjects || state.subjectAllow.has((r.Subject||"").toUpperCase());
+      if(subjOk){ available.add(String(r.Course).padStart(3,'0')); }
+    }
+    const sorted = [...available].sort();
+    sorted.forEach(cn => {
+      const lbl = cn.toString().padStart(3,'0');
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = lbl;
+      chip.dataset.course = lbl;
+      chip.addEventListener("click", ()=>{
+        if(state.courseAllow.has(lbl)){ state.courseAllow.delete(lbl); chip.classList.remove("active"); }
+        else { state.courseAllow.add(lbl); chip.classList.add("active"); }
+        buildInstructorChips(); // Course selection affects available instructors
+        buildCRNSelect();
+        render();
+      });
+      wrap.appendChild(chip);
+    });
+  }
+
+  function buildSubjectChips(){
+    const wrap = byId("subjectChips");
+    wrap.innerHTML = "";
+    const sorted = [...subjects].sort();
+    sorted.forEach(s => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = s;
+      chip.dataset.subject = s;
+      chip.addEventListener("click", ()=>{
+        if(state.subjectAllow.has(s)){ state.subjectAllow.delete(s); chip.classList.remove("active"); }
+        else { state.subjectAllow.add(s); chip.classList.add("active"); }
+        // Subject selection affects available courses and instructors; clear and rebuild chips
+        state.courseAllow.clear();
+        buildCourseChips();
+        buildInstructorChips();
+        buildCRNSelect();
+        render();
+      });
+      wrap.appendChild(chip);
+    });
+  }
+
+  function buildInstructorChips(){
+    const wrap = byId("instructorChips");
+    wrap.innerHTML = "";
+    // Derive available instructors based on selected subject/course/campus filters
+    const available = new Set();
+    const restrictSubjects = state.subjectAllow.size > 0;
+    const restrictCourses = state.courseAllow.size > 0;
+    const restrictCampus = state.campusAllow.size > 0;
+    
+    for(const r of allRows){
+      const instrName = (r.Instructor||"").trim();
+      if(!instrName) continue; // Skip rows without instructor
+      
+      const subjOk = !restrictSubjects || state.subjectAllow.has((r.Subject||"").toUpperCase());
+      const courseOk = !restrictCourses || state.courseAllow.has(String(r.Course).padStart(3,'0'));
+      const campusOk = !restrictCampus || state.campusAllow.has(r.Campus.toUpperCase());
+      
+      if(subjOk && courseOk && campusOk){ 
+        available.add(instrName); 
+      }
+    }
+    
+    const sorted = [...available].sort();
+    sorted.forEach(instr => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = instr;
+      chip.dataset.instructor = instr;
+      if(state.instructorAllow.has(instr)) chip.classList.add("active");
+      chip.addEventListener("click", ()=>{
+        if(state.instructorAllow.has(instr)){ 
+          state.instructorAllow.delete(instr); 
+          chip.classList.remove("active"); 
+        }
+        else { 
+          state.instructorAllow.add(instr); 
+          chip.classList.add("active"); 
+        }
+        buildCRNSelect();
+        render();
+      });
+      wrap.appendChild(chip);
+    });
+  }
+
+  function buildCRNSelect(){
+    const sel = byId("crnSelect");
+    sel.innerHTML = "";
+    // Pool reflects chip filters (campus/course/subject), but not current selected CRNs removal from pool list
+    const pool = [...crns].filter(c => {
+      const meta = crnToMeta.get(c);
+      // Respect chip filters for pool membership
+      const campusOk = state.campusAllow.size === 0 || (meta && state.campusAllow.has(meta.campusLabel));
+      const courseOk = state.courseAllow.size === 0 || (meta && state.courseAllow.has(meta.courseLabel));
+      const subjectOk = state.subjectAllow.size === 0 || (meta && state.subjectAllow.has(meta.subjectLabel));
+      const notSelected = !state.selectedCrns.has(c);
+      return campusOk && courseOk && subjectOk && notSelected;
+    }).sort();
+
+    const poolSet = new Set(pool);
+    const usedGroups = new Set();
+    const skipCrn = new Set();
+
+    // Render group options first (for doubles where all CRNs remain in pool)
+    for(const [gid, set] of crnGroups.entries()){
+      // Only consider doubles: size >= 2
+      if(set.size < 2) continue;
+      let allInPool = true;
+      for(const c of set){ if(!poolSet.has(c)) { allInPool = false; break; } }
+      if(!allInPool) continue;
+      const list = [...set].sort();
+      const meta = crnToMeta.get(list[0]);
+      const label = `${list.join(' + ')} — ${meta?.courseLabel || ''} • ${meta?.campusLabel || ''} (double)`;
+      const opt = document.createElement("option");
+      opt.value = `GROUP:${gid}`;
+      opt.textContent = label;
+      opt.dataset.group = gid;
+      sel.appendChild(opt);
+      usedGroups.add(gid);
+      for(const c of set){ skipCrn.add(c); }
+    }
+
+    // Then render remaining single CRNs
+    for(const c of pool){
+      if(skipCrn.has(c)) continue;
+      const opt = document.createElement("option");
+      const meta = crnToMeta.get(c);
+      const label = meta ? `${c} — ${meta.courseLabel} • ${meta.campusLabel || ''}` : c;
+      opt.value = c; opt.textContent = label;
+      sel.appendChild(opt);
+    }
+    sel.disabled = pool.length === 0;
+    if(pool.length > 0){ sel.classList.remove("disabled"); } else { sel.classList.add("disabled"); }
+  }
+
+  function buildDoubleGroups(){
+    crnGroups.clear();
+    crnToGroupId.clear();
+    // Group lectures by Course, Campus, Building, Room, Days, Start/End time
+    const keyToCrns = new Map();
+    for(const r of allRows){
+      if(r.__isLab) continue; // lectures only
+      if(r.CRN === '99999') continue; // ignore draft CRN placeholder for double grouping
+      const courseLbl = String(r.Course).padStart(3,'0');
+      const campusLbl = (r.Campus||"").toUpperCase();
+      const daysKey = (r.Days||"").replace(/\s+/g,'');
+      const key = [courseLbl, campusLbl, r.Building, r.Room, daysKey, r.StartMin, r.EndMin].join('|');
+      if(!keyToCrns.has(key)) keyToCrns.set(key, new Set());
+      keyToCrns.get(key).add(r.CRN);
+    }
+    for(const [key,set] of keyToCrns.entries()){
+      if(set.size >= 2){
+        crnGroups.set(key, set);
+        for(const c of set){ crnToGroupId.set(c, key); }
+      }
+    }
+  }
+
+  function buildSelectedCrnChips(){
+    const wrap = byId("selectedCrnBox");
+    wrap.innerHTML = "";
+    const sorted = [...state.selectedCrns].sort();
+    sorted.forEach(c => {
+      const meta = crnToMeta.get(c);
+      const lbl = meta ? `${c} — ${meta.courseLabel} • ${meta.campusLabel || ''}` : c;
+      const chip = document.createElement("span");
+      chip.className = "chip active";
+      chip.textContent = lbl;
+      chip.dataset.crn = c;
+      chip.addEventListener("click", ()=>{
+        // remove from selected on click
+        if(state.selectedCrns.has(c)){
+          state.selectedCrns.delete(c);
+          state.undoStack.push({ type:"remove", crn:c });
+          // If no selected remain, clear crnAllow to show all based on chip filters
+          if(state.selectedCrns.size === 0){
+            state.crnAllow.clear();
+          }else{
+            state.crnAllow = new Set(state.selectedCrns);
+          }
+          buildSelectedCrnChips();
+          buildCRNSelect();
+          render();
+        }
+      });
+      wrap.appendChild(chip);
+    });
+  }
+
+  // ----- File handling -----
+  byId("csvFile").addEventListener("change", (ev)=>{
+    const file = ev.target.files?.[0];
+    if(!file) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try{
+        const rows = parseCSV(String(fr.result || ""));
+        if(rows.length < 2){ alert("CSV appears empty."); return; }
+        const header = rows[0]; const map = headerIndexMap(header);
+        
+        // Detect if this is an editor-exported CSV (has "Changed", "Type", "Start", "End" columns)
+        const hasChangedCol = findFirstIndex(map, ["changed"]) != null;
+        const hasTypeCol = findFirstIndex(map, ["type"]) != null;
+        const hasStartCol = findFirstIndex(map, ["start"]) != null;
+        const hasEndCol = findFirstIndex(map, ["end"]) != null;
+        const hasHiddenCol = findFirstIndex(map, ["hidden"]) != null;
+        const isEditorExport = hasChangedCol && hasTypeCol && hasStartCol && hasEndCol;
+        
+        dbg('Detected editor export:', isEditorExport);
+        
+        // Try flexible field names to support PDF-exported CSVs
+        const subjKeys = ["subject","subj","dept"]; // department code
+        const courseKeys = ["course","number","catalog#","catalognumber"]; // numeric course id
+        const subjCourseKeys = ["subjectcourse"]; // combined field like "CHEM 001"
+        const crnKeys = ["crn","id"]; // unique course reference number
+        const titleKeys = ["title","coursename","name"]; // long title
+        const instrKeys = ["instructor","instr","professor","faculty"]; // instructor name (optional)
+        const buildingKeys = ["building","bldg","location"]; // building code/name
+        const roomKeys = ["room","rm"]; // room code
+        const daysKeys = ["days","mtwrf","day"]; // meeting days
+        const timeKeys = ["time","timeptrm","hours","meetingtime","start"]; // "10:10AM - 11:00AM" or just start time
+        const startKeys = ["start","starttime"]; // start time for editor exports
+        const endKeys = ["end","endtime"]; // end time for editor exports
+        const campusKeys = ["campus","cmp"]; // campus code
+        const changedKeys = ["changed"]; // editor export: YES if changed
+        const typeKeys = ["type"]; // editor export: Lecture or Lab
+        const hiddenKeys = ["hidden"]; // editor export: YES if hidden
+
+        const timeColIdx = findFirstIndex(map, timeKeys);
+        dbg('Detected time column index:', timeColIdx);
+
+        allRows = [];
+        campuses = new Set();
+        crns = new Set();
+        courses = new Set();
+        subjects = new Set();
+        crnToMeta.clear();
+        nextRowId = 1;
+        // Reset all filters for a fresh dataset load to avoid stale selections hiding everything
+        state.campusAllow.clear();
+        state.courseAllow.clear();
+        state.subjectAllow.clear();
+        state.crnAllow.clear();
+        state.selectedCrns.clear();
+        state.undoStack = [];
+
+        const subjectCounts = new Map();
+        let skippedNoSC = 0, skippedNoCRNorTime = 0, skippedNoDays = 0, skippedBadTime = 0;
+        for(let i=1;i<rows.length;i++){
+          const row = rows[i];
+          if(!row || row.length === 0) continue;
+          let rawSubject  = getCell(row,map,subjKeys) || "";
+          let rawCourse   = getCell(row,map,courseKeys) || "";
+          // Prefer the combined Subject Course column if present
+          const combinedSC = getCell(row,map,subjCourseKeys) || "";
+          if(combinedSC){
+            const parsed = parseSubjectCourseCombined(combinedSC);
+            if(parsed){
+              rawSubject = parsed.subj;
+              rawCourse = parsed.courseNum;
+            }else{
+              // fallback to using the cell as subject for looser normalization downstream
+              rawSubject = combinedSC;
+              dbg('Row', i, 'combined Subject Course did not match expected pattern:', combinedSC);
+            }
+          }
+          const CRN      = getCell(row,map,crnKeys) || "";
+          const Title    = getCell(row,map,titleKeys) || "";
+          const Instructor = getCell(row,map,instrKeys) || "";
+          let Building   = (getCell(row,map,buildingKeys) || "").toUpperCase();
+          let Room       = (getCell(row,map,roomKeys) || "").toUpperCase();
+          let Days       = getCell(row,map,daysKeys) || "";
+          let Time       = getCell(row,map,timeKeys) || "";
+          const Campus   = (getCell(row,map,campusKeys) || "").toUpperCase();
+          
+          // For editor exports: read Type, Changed, Hidden, Start, End
+          let typeFromCsv = isEditorExport ? (getCell(row,map,typeKeys) || "") : "";
+          const changedFlag = isEditorExport ? (getCell(row,map,changedKeys) || "").toUpperCase() : "";
+          const hiddenFlag = isEditorExport ? (getCell(row,map,hiddenKeys) || "").toUpperCase() : "";
+          const startTime = isEditorExport ? (getCell(row,map,startKeys) || "") : "";
+          const endTime = isEditorExport ? (getCell(row,map,endKeys) || "") : "";
+          
+          // If editor export with separate Start/End columns, construct Time from them
+          if(isEditorExport && startTime && endTime){
+            Time = `${startTime} - ${endTime}`;
+          }
+
+          // PDF-export CSVs may combine location as "BUILD ROOM"
+          if(!Building && Room){
+            const m = Room.trim().match(/^([A-Z]{2,}\w*)\s+([A-Z0-9-]+)$/);
+            if(m){ Building = m[1]; Room = m[2]; }
+          }else{
+            Building = Building.replace(/\s+/g,'');
+            Room = Room.replace(/\s+/g,'');
+          }
+
+          // PDF-export CSVs may combine days+time in one field like "MWF 10:10AM - 11:00AM"
+          if(Time && !Days){
+            const mt = Time.match(/^([MTWRFSU]+)\s+(.+)$/i);
+            if(mt){ Days = mt[1].toUpperCase(); Time = mt[2]; dbg('Row', i, 'extracted Days from Time:', Days, 'Time:', Time); }
+          }
+          // Heuristic: if Days is still missing, scan left of the Time column for a pure days token (e.g., MWF, TR)
+          if(!Days && timeColIdx != null){
+            for(let j = timeColIdx - 1; j >= 0; j--){
+              const cell = (row[j]||'').toString().trim().toUpperCase();
+              if(!cell) continue;
+              if(/^[MTWRFSU]{1,7}$/.test(cell)){
+                Days = cell;
+                dbg('Row', i, 'recovered Days from column', j, '=>', Days);
+                break;
+              }
+            }
+          }
+
+          // Exclude online-only classes that don't occupy a room
+          const daysUpper = (Days||"").toUpperCase();
+          const hasPhysicalBuilding = Building && Building !== 'ONLINE' && Building !== 'N/A';
+          const hasPhysicalRoom = Room && Room !== 'N/A';
+          const clearlyOnline = daysUpper === 'XX' || Campus === 'ONC' || Building === 'ONLINE';
+          if(clearlyOnline && !(hasPhysicalBuilding && hasPhysicalRoom)){
+            dbg('Row', i, 'SKIP online/no-room', { Days: daysUpper, Building, Room, Campus, Title });
+            continue;
+          }
+          // Normalize subject/course to strict formats (SUBJ=4 letters, COURSE=3 digits)
+          const normSC = normalizeSubjectCourse(rawSubject, rawCourse, Title);
+          if(!normSC){ skippedNoSC++; dbg('Row', i, 'SKIP no valid subject/course:', { rawSubject, rawCourse, combinedSC, Title }); continue; }
+          const Subject = normSC.subj;
+          const Course  = normSC.courseNum;
+
+          if(!CRN || !Time){ skippedNoCRNorTime++; dbg('Row', i, 'SKIP missing CRN or Time:', { CRN, Time, Subject, Course, Title }); continue; }
+          // If days missing, do not skip; allow row to populate chips/filters.
+          // It simply won't render onto the calendar without days.
+          if(!Days){
+            skippedNoDays++; dbg('Row', i, 'MISSING Days; will include in chips but not place on grid', { Subject, Course, CRN, Title, Time });
+          }
+
+          // Parse time range "9:10AM - 12:00PM"
+          const tm = Time.match(/([0-9]{1,2}:[0-9]{2}\s*[APap][Mm])\s*-\s*([0-9]{1,2}:[0-9]{2}\s*[APap][Mm])/);
+          if(!tm){ skippedBadTime++; dbg('Row', i, 'SKIP bad Time format:', Time); continue; }
+          const startMin = timeToMinutes(tm[1]);
+          const endMin   = timeToMinutes(tm[2]);
+          if(startMin == null || endMin == null) continue;
+
+          // Determine if it's a lab: use Type column from editor export if available, else infer
+          let isLab;
+          if(isEditorExport && typeFromCsv){
+            isLab = typeFromCsv.toLowerCase().includes('lab');
+          }else{
+            isLab = inferIsLab(Title, Room, row);
+          }
+          
+          const color = colorFor(CRN);
+          // Cross-browser pastel background (avoid color-mix/oklab which may not be supported)
+          const bg = color.replace(/^hsl\(([^)]+)\)$/,'hsla($1, 0.22)');
+
+          const newId = nextRowId++;
+          const rec = {
+            __id: newId,
+            Subject, Course, CRN, Title, Instructor, Building, Room, Days, DispTime: Time, Campus,
+            StartMin: startMin, EndMin: endMin,
+            __isLab: isLab, __color: color, __bg: bg,
+            __hidden: hiddenFlag === 'YES', // Preserve hidden state from editor export
+            __original: { Title, Instructor, Building, Room, Days, DispTime: Time, Campus, StartMin: startMin, EndMin: endMin }
+          };
+          // Safety check: ensure we're not creating duplicates
+          if(allRows.some(r => r.__id === newId)){
+            console.error('CRITICAL: About to create duplicate __id', newId, 'for CRN', CRN);
+          }
+          allRows.push(rec);
+          campuses.add(Campus || ""); crns.add(CRN);
+          subjects.add(Subject);
+          const courseNumLbl = String(Course).padStart(3,'0');
+          if(courseNumLbl) courses.add(courseNumLbl);
+          crnToMeta.set(CRN, { courseLabel: courseNumLbl, campusLabel: (Campus||"").toUpperCase(), subjectLabel: Subject });
+          subjectCounts.set(Subject, (subjectCounts.get(Subject)||0) + 1);
+        }
+
+        dbg('Parsed rows:', allRows.length, 'Subjects:', [...subjects].sort());
+        dbg('Course numbers:', [...courses].sort());
+        dbg('Subject counts:', Object.fromEntries(subjectCounts.entries()));
+        dbg('Skipped — no subject/course:', skippedNoSC, 'no CRN/Time:', skippedNoCRNorTime, 'no Days:', skippedNoDays, 'bad Time:', skippedBadTime);
+
+        // Identify labs by CRN+duration analysis after all rows are loaded
+        identifyLabsByCrnDuration();
+
+        buildCampusChips();
+        buildCourseChips();
+        buildSubjectChips();
+        buildInstructorChips();
+        buildDoubleGroups();
+        buildCRNSelect();
+        buildSelectedCrnChips();
+        render();
+      }catch(e){
+        console.error(e);
+        alert("Failed to parse CSV. Please ensure the header names roughly match the expected columns.");
+      }
+    };
+    fr.readAsText(file);
+  });
+
+  // ----- Filters -----
+  byId("showLecture").addEventListener("change", (e)=>{ state.showLecture = e.target.checked; render(); });
+  byId("showLab").addEventListener("change", (e)=>{ state.showLab = e.target.checked; render(); });
+  byId("sepLectRooms").addEventListener("change", (e)=>{ state.separateLectureRooms = e.target.checked; render(); });
+  byId("showHidden").addEventListener("change", (e)=>{ state.showHidden = e.target.checked; render(); });
+
+  byId("crnSelect").addEventListener("change", (e)=>{
+    const sel = e.target;
+    const chosen = [...sel.selectedOptions].map(o => o.value);
+    if(chosen.length > 0){
+      for(const c of chosen){
+        if(String(c).startsWith('GROUP:')){
+          const gid = c.slice(6);
+          const set = crnGroups.get(gid) || new Set();
+          for(const member of set){
+            if(!state.selectedCrns.has(member)){
+              state.selectedCrns.add(member);
+              state.undoStack.push({ type:"add", crn:member });
+            }
+          }
+        }else{
+          if(!state.selectedCrns.has(c)){
+            state.selectedCrns.add(c);
+            state.undoStack.push({ type:"add", crn:c });
+          }
+        }
+      }
+      // clear selection in pool box after adding
+      for(const o of sel.options){ o.selected = false; }
+      buildSelectedCrnChips();
+      buildCRNSelect();
+      // When there are explicit selected CRNs, CRN filter should match them only
+      state.crnAllow = new Set(state.selectedCrns);
+      render();
+    }
+    // (Legacy per-CRN editor removed)
+  });
+
+  function populateLectureEditor(crn){
+    const row = allRows.find(r => r.CRN === crn); if(!row) return;
+    setEditorFromDaysString(row.Days);
+    byId('editBuilding').value = row.Building || '';
+    byId('editRoom').value = row.Room || '';
+    byId('editStart').value = row.DispTime?.split('-')[0]?.trim() || minutesToTimeString(row.StartMin);
+    byId('editEnd').value = row.DispTime?.split('-')[1]?.trim() || minutesToTimeString(row.EndMin);
+  }
+
+  // (Removed legacy lab editor helpers)
+
+  // (Removed legacy lab editor UI functions)
+
+  function setDaysGroup(prefix, ds){
+    const set = new Set((ds||'').replace(/\s+/g,'').split(''));
+    for(const d of ['M','T','W','R','F']){
+      const el = byId(`${prefix}${d}`);
+      if(el) el.checked = set.has(d);
+    }
+  }
+
+  function getRowsForCsvEditor(){
+    // Use selected CRNs if any; else use rows within current filters
+    // IMPORTANT: ignoreHidden=true so edit table always shows hidden courses
+    const selected = [...state.selectedCrns];
+    let rows = [];
+    if(selected.length > 0){
+      const selSet = new Set(selected.map(s => String(s).trim()));
+      rows = allRows.filter(r => selSet.has(String(r.CRN)));
+      // Fallback: if nothing matched (e.g., normalization mismatch), use current filters
+      if(rows.length === 0){ rows = allRows.filter(r => withinFilters(r, true)); }
+    }else{
+      rows = allRows.filter(r => withinFilters(r, true));
+    }
+    // No draft new row injection here; New Class uses its own card
+    // Ensure related labs sit next to their lecture by sorting by (Subject, Course, type, CRN)
+    rows.sort((a,b)=>{
+      const keyA = `${a.Subject}|${String(a.Course).padStart(3,'0')}|${a.__isLab?'1':'0'}|${a.CRN}`;
+      const keyB = `${b.Subject}|${String(b.Course).padStart(3,'0')}|${b.__isLab?'1':'0'}|${b.CRN}`;
+      return keyA.localeCompare(keyB);
+    });
+    return rows;
+  }
+
+  function splitDispTime(dt, rec){
+    const m = (dt||'').match(/([0-9]{1,2}:[0-9]{2}\s*[APap][Mm])\s*[-\u2013\u2014]\s*([0-9]{1,2}:[0-9]{2}\s*[APap][Mm])/);
+    if(m){ return { start:m[1].trim(), end:m[2].trim() }; }
+    if(rec && rec.StartMin != null && rec.EndMin != null){
+      return { start: minutesToTimeString(rec.StartMin), end: minutesToTimeString(rec.EndMin) };
+    }
+    return { start:'', end:'' };
+  }
+
+  function buildCsvEditor(){
+    const tbl = byId('csvEditor');
+    tbl.innerHTML = '';
+    const head = document.createElement('thead');
+    const trh = document.createElement('tr');
+    const columns = ["Type","Subject","Course","CRN","Title","Instructor","Building","Room","Days","Start","End","Campus","Hidden"];
+    for(const c of columns){
+      const th = document.createElement('th'); th.textContent = c; trh.appendChild(th);
+    }
+    head.appendChild(trh); tbl.appendChild(head);
+    const body = document.createElement('tbody');
+    const rows = getRowsForCsvEditor();
+    for(const r of rows){
+      const tr = document.createElement('tr'); tr.dataset.crn = r.CRN;
+      tr.dataset.rowId = String(r.__id || '');
+      const se = splitDispTime(r.DispTime, r);
+      const cells = [r.__isLab? 'Lab' : 'Lecture', r.Subject, String(r.Course).padStart(3,'0'), r.CRN, r.Title, r.Instructor || '', r.Building, r.Room, (r.Days||''), se.start, se.end, r.Campus, r.__hidden ? 'yes' : 'no'];
+      const editable = [true, true, true, true, true, true, true, true, true, true, true, true, true];
+      cells.forEach((val, idx)=>{
+        const td = document.createElement('td');
+        if(editable[idx]){
+          if(columns[idx] === 'Type'){
+            const sel = document.createElement('select');
+            sel.dataset.col = 'Type';
+            const optL = document.createElement('option'); optL.value = 'Lecture'; optL.textContent = 'Lecture';
+            const optB = document.createElement('option'); optB.value = 'Lab'; optB.textContent = 'Lab';
+            sel.appendChild(optL); sel.appendChild(optB);
+            sel.value = (r.__isLab ? 'Lab' : 'Lecture');
+            td.appendChild(sel);
+          }else if(columns[idx] === 'Hidden'){
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.checked = !!r.__hidden;
+            chk.dataset.col = 'Hidden';
+            td.appendChild(chk);
+          }else{
+            const input = document.createElement('input');
+            input.value = val || '';
+            input.dataset.col = columns[idx];
+            td.appendChild(input);
+          }
+        }else{
+          td.textContent = val || '';
+        }
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    }
+    tbl.appendChild(body);
+  }
+
+  function applyCsvEdits(){
+    console.log('=== applyCsvEdits START ===');
+    console.log('allRows.length before edits:', allRows.length);
+    console.log('nextRowId:', nextRowId);
+    const tbl = byId('csvEditor');
+    const rows = [...tbl.querySelectorAll('tbody tr')];
+    console.log('Number of rows in editor table:', rows.length);
+    for(const tr of rows){
+      const rowId = tr.dataset.rowId ? parseInt(tr.dataset.rowId,10) : null;
+      let rec = rowId != null ? allRows.find(r => r.__id === rowId) : null;
+      console.log('Processing row:', { rowId, foundRec: !!rec, CRN: tr.dataset.crn });
+      const getVal = (col) => tr.querySelector(`input[data-col="${col}"]`)?.value?.trim() || '';
+      const typeVal = (tr.querySelector('select[data-col="Type"]')?.value || (rec?.__isLab ? 'Lab':'Lecture')).trim();
+      const hiddenChk = tr.querySelector('input[data-col="Hidden"]');
+      const isHidden = hiddenChk ? hiddenChk.checked : false;
+      const title = getVal('Title');
+      const instructor = getVal('Instructor');
+      const bldg = (getVal('Building') || rec?.Building || '').toUpperCase().replace(/\s+/g,'');
+      const room = (getVal('Room') || rec?.Room || '').toUpperCase().replace(/\s+/g,'');
+      const subjEdit = (getVal('Subject') || rec?.Subject || '').toUpperCase();
+      const courseEdit = (getVal('Course') || String(rec?.Course||'')).replace(/\D+/g,'');
+      const days = getVal('Days').toUpperCase().replace(/\s+/g,'');
+      let startStr = getVal('Start');
+      let endStr = getVal('End');
+      if(rec && (!startStr || !endStr)){
+        const cur = splitDispTime(rec.DispTime, rec);
+        if(!startStr) startStr = cur.start;
+        if(!endStr) endStr = cur.end;
+      }
+      const campus = (getVal('Campus') || rec?.Campus || '').toUpperCase();
+      // If this is a draft new row, create a new record now (legacy removed)
+      if(!rec){ continue; }
+      // Update display
+      rec.__isLab = (typeVal === 'Lab');
+      rec.__hidden = isHidden;
+      // Allow subject/course edits for both lecture and lab
+      if(/^[A-Z]{4}$/.test(subjEdit)) rec.Subject = subjEdit;
+      if(/^\d{1,3}$/.test(courseEdit)) rec.Course = String(courseEdit).padStart(3,'0');
+      rec.Title = title || rec.Title;
+      rec.Instructor = instructor || rec.Instructor || '';
+      rec.Building = bldg;
+      rec.Room = room;
+      rec.Days = days;
+      rec.DispTime = (startStr && endStr) ? `${startStr} - ${endStr}` : rec.DispTime;
+      rec.Campus = campus;
+      // Parse time range if provided
+      const tm = rec.DispTime.match(/([0-9]{1,2}:[0-9]{2}\s*[APap][Mm])\s*[-\u2013\u2014]\s*([0-9]{1,2}:[0-9]{2}\s*[APap][Mm])/);
+      if(tm){ rec.StartMin = timeToMinutes(tm[1]); rec.EndMin = timeToMinutes(tm[2]); }
+      console.log('Updated rec:', { __id: rec.__id, CRN: rec.CRN, DispTime: rec.DispTime, StartMin: rec.StartMin, EndMin: rec.EndMin });
+    }
+    console.log('allRows.length after edits:', allRows.length);
+    // Check for duplicate __id values
+    const idCounts = new Map();
+    for(const r of allRows){
+      idCounts.set(r.__id, (idCounts.get(r.__id) || 0) + 1);
+    }
+    const duplicateIds = [...idCounts.entries()].filter(([id, count]) => count > 1);
+    if(duplicateIds.length > 0){
+      console.error('DUPLICATE __id values found:', duplicateIds);
+    }
+    // Check for duplicate CRN values (expected for lecture+lab, but log anyway)
+    const crnCounts = new Map();
+    for(const r of allRows){
+      const key = `${r.CRN}_${r.__isLab?'Lab':'Lec'}_${r.DispTime}`;
+      crnCounts.set(key, (crnCounts.get(key) || 0) + 1);
+    }
+    const duplicateCRNTimes = [...crnCounts.entries()].filter(([key, count]) => count > 1);
+    if(duplicateCRNTimes.length > 0){
+      console.warn('Duplicate CRN+Type+Time combinations:', duplicateCRNTimes);
+    }
+    console.log('=== applyCsvEdits END ===');
+    // Re-identify labs by duration after edits (time changes may affect lab classification)
+    identifyLabsByCrnDuration();
+    // Recompute groups and rerender
+    buildDoubleGroups();
+    render();
+  }
+
+  function toCsvValue(v){
+    const s = String(v ?? '');
+    return (/[",\n]/.test(s)) ? '"' + s.replace(/"/g,'""') + '"' : s;
+  }
+
+  function computeChanged(rec){
+    const o = rec.__original || {};
+    return (o.Title !== rec.Title) || (o.Instructor !== rec.Instructor) || (o.Building !== rec.Building) || (o.Room !== rec.Room) || (o.Days !== rec.Days) || (o.DispTime !== rec.DispTime) || (o.Campus !== rec.Campus);
+  }
+
+  function exportCsv(){
+    const onlySelected = byId('exportSelectedOnly')?.checked ?? true;
+    const rows = onlySelected ? getRowsForCsvEditor() : allRows.slice();
+    const header = ["Changed","Type","Subject","Course","CRN","Title","Instructor","Building","Room","Days","Start","End","Campus","Hidden"]; 
+    const lines = [header.join(',')];
+    for(const r of rows){
+      const se = splitDispTime(r.DispTime, r);
+      const changed = computeChanged(r) ? 'YES' : '';
+      const hidden = r.__hidden ? 'YES' : '';
+      const vals = [changed, r.__isLab? 'Lab' : 'Lecture', r.Subject, String(r.Course).padStart(3,'0'), r.CRN, r.Title, r.Instructor || '', r.Building, r.Room, (r.Days||''), se.start, se.end, r.Campus, hidden];
+      lines.push(vals.map(toCsvValue).join(','));
+    }
+    const blob = new Blob([lines.join('\n')], { type:'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const now = new Date();
+    const ts = now.toISOString().replace(/[:T]/g,'-').split('.')[0];
+    a.href = url;
+    a.download = `schedule-export-${ts}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function suggestCrn(){
+    // Find the lowest available numeric CRN >= 10000 not in crns set
+    let n = 10000;
+    while(crns.has(String(n))){ n++; }
+    return String(n);
+  }
+
+  function uniqueSorted(arr){ return [...new Set(arr.filter(Boolean))].sort(); }
+  function buildNewClassDatalists(){
+    // Collect suggestions from existing rows
+    const subjectsList = uniqueSorted(allRows.map(r => (r.Subject||'').toUpperCase()));
+    const coursesList = uniqueSorted(allRows.map(r => String(r.Course||'').padStart(3,'0')));
+    const titlesList = uniqueSorted(allRows.map(r => r.Title||''));
+    const buildingsList = uniqueSorted(allRows.map(r => (r.Building||'').toUpperCase()));
+    // Create or replace datalists
+    function ensureList(id, values){
+      let dl = document.getElementById(id);
+      if(!dl){ dl = document.createElement('datalist'); dl.id = id; document.body.appendChild(dl); }
+      dl.innerHTML = '';
+      values.slice(0, 200).forEach(v => { const opt = document.createElement('option'); opt.value = v; dl.appendChild(opt); });
+    }
+    ensureList('dlSubjects', subjectsList);
+    ensureList('dlCourses', coursesList);
+    ensureList('dlTitles', titlesList);
+    ensureList('dlBuildings', buildingsList);
+  }
+
+  // (Removed legacy editor event listeners)
+
+  byId("resetFilters").addEventListener("click", ()=>{
+    state.showLecture = true;
+    state.showLab = true;
+    byId("showLecture").checked = true;
+    byId("showLab").checked = true;
+    state.campusAllow.clear();
+    // Clear campus chip active styles
+    document.querySelectorAll("#campusChips .chip").forEach(ch => ch.classList.remove("active"));
+    state.courseAllow.clear();
+    document.querySelectorAll("#courseChips .chip").forEach(ch => ch.classList.remove("active"));
+    state.subjectAllow.clear();
+    document.querySelectorAll("#subjectChips .chip").forEach(ch => ch.classList.remove("active"));
+    state.instructorAllow.clear();
+    document.querySelectorAll("#instructorChips .chip").forEach(ch => ch.classList.remove("active"));
+    state.crnAllow.clear();
+    state.selectedCrns.clear();
+    state.undoStack = [];
+    buildSelectedCrnChips();
+    buildInstructorChips(); // Rebuild instructor chips with no filters
+    const sel = byId("crnSelect");
+    for(const o of sel.options){ o.selected = false; }
+    render();
+  });
+
+  // CSV Editor wiring
+  byId('openCsvEditor').addEventListener('click', ()=>{
+    const card = byId('editTableCard');
+    card.classList.remove('hidden');
+    buildCsvEditor();
+    // If table still empty due to filters, temporarily relax to show selected or all
+    const tbl = byId('csvEditor');
+    if(!tbl.querySelector('tbody tr')){
+      // Show all visible by clearing subject/course filters temporarily (non-destructive)
+      const savedSubject = new Set(state.subjectAllow);
+      const savedCourse = new Set(state.courseAllow);
+      state.subjectAllow.clear();
+      state.courseAllow.clear();
+      buildCsvEditor();
+      // restore
+      state.subjectAllow = savedSubject;
+      state.courseAllow = savedCourse;
+    }
+  });
+  // Cycle buttons wiring - use event delegation to handle dynamic buttons
+  document.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button[data-cycle]');
+    if(btn){
+      const key = btn.getAttribute('data-cycle');
+      cycleBoardOrder(key);
+    }
+  });
+  function buildNewClassEditor(){
+    const tbl = byId('newClassEditor');
+    tbl.innerHTML = '';
+    const head = document.createElement('thead');
+    const trh = document.createElement('tr');
+    const columns = ["Type","Subject","Course","CRN","Title","Instructor","Building","Room","Days","Start","End","Campus"];
+    for(const c of columns){ const th = document.createElement('th'); th.textContent = c; trh.appendChild(th); }
+    head.appendChild(trh); tbl.appendChild(head);
+    const body = document.createElement('tbody');
+    const tr = document.createElement('tr');
+    const defaults = ['Lecture','','','99999','', '', '', '', '', '', '', ''];
+    columns.forEach((col, idx)=>{
+      const td = document.createElement('td');
+      if(idx === 0){
+        const sel = document.createElement('select');
+        sel.dataset.col = 'Type';
+        const optL = document.createElement('option'); optL.value = 'Lecture'; optL.textContent = 'Lecture';
+        const optB = document.createElement('option'); optB.value = 'Lab'; optB.textContent = 'Lab';
+        sel.appendChild(optL); sel.appendChild(optB);
+        sel.value = 'Lecture';
+        td.appendChild(sel);
+      } else {
+        const input = document.createElement('input');
+        input.dataset.col = col; input.value = defaults[idx] || '';
+        input.required = true;
+        // Attach datalists for autocomplete suggestions
+        if(col === 'Subject'){ input.setAttribute('list', 'dlSubjects'); }
+        if(col === 'Course'){ input.setAttribute('list', 'dlCourses'); }
+        if(col === 'Title'){ input.setAttribute('list', 'dlTitles'); }
+        if(col === 'Building'){ input.setAttribute('list', 'dlBuildings'); }
+        td.appendChild(input);
+      }
+      tr.appendChild(td);
+    });
+    body.appendChild(tr); tbl.appendChild(body);
+    buildNewClassDatalists();
+  }
+
+  byId('newClass').addEventListener('click', ()=>{
+    byId('newClassCard').classList.remove('hidden');
+    buildNewClassEditor();
+  });
+  byId('closeNewClass').addEventListener('click', ()=>{
+    byId('newClassCard').classList.add('hidden');
+  });
+  byId('saveNewClass').addEventListener('click', ()=>{
+    const tbl = byId('newClassEditor');
+    const tr = tbl.querySelector('tbody tr'); if(!tr) return;
+    const getVal = (col) => tr.querySelector(`input[data-col="${col}"]`)?.value?.trim() || '';
+    const typeVal = (tr.querySelector('select[data-col="Type"]')?.value || 'Lecture').trim();
+    const subj = (getVal('Subject') || '').toUpperCase();
+    const courseRaw = (getVal('Course') || '').replace(/\D+/g,'');
+    const crn = getVal('CRN') || '99999';
+    const title = getVal('Title');
+    const instructor = getVal('Instructor');
+    const bldg = (getVal('Building') || '').toUpperCase().replace(/\s+/g,'');
+    const room = (getVal('Room') || '').toUpperCase().replace(/\s+/g,'');
+    const days = (getVal('Days') || '').toUpperCase().replace(/\s+/g,'');
+    const startStr = getVal('Start');
+    const endStr = getVal('End');
+    const campus = (getVal('Campus') || '').toUpperCase();
+    if(!/^[A-Z]{4}$/.test(subj) || !/^\d{1,3}$/.test(courseRaw) || !title || !bldg || !room || !days || !startStr || !endStr || !campus){
+      alert('All fields are required. Subject=4 letters, Course=1-3 digits.');
+      return;
+    }
+    const sm = timeToMinutes(startStr); const em = timeToMinutes(endStr);
+    if(sm == null || em == null || em <= sm){ alert('Enter valid Start/End for new class.'); return; }
+    if(crns.has(crn)){
+      const suggested = suggestCrn();
+      alert(`CRN ${crn} already exists. Suggested available CRN: ${suggested}`);
+    }
+    const color = colorFor(crn);
+    const bg = color.replace(/^hsl\(([^)]+)\)$/,'hsla($1, 0.22)');
+    const newId = nextRowId++;
+    const recNew = {
+      __id: newId, Subject: subj, Course: String(courseRaw).padStart(3,'0'), CRN: crn,
+      Title: title, Instructor: instructor || '', Building: bldg, Room: room, Days: days, DispTime: `${startStr} - ${endStr}`, Campus: campus,
+      StartMin: sm, EndMin: em, __isLab: (typeVal === 'Lab'), __color: color, __bg: bg,
+      __original: { Title: title, Instructor: instructor || '', Building: bldg, Room: room, Days: days, DispTime: `${startStr} - ${endStr}`, Campus: campus, StartMin: sm, EndMin: em }
+    };
+    // Safety check: ensure we're not creating duplicates
+    if(allRows.some(r => r.__id === newId)){
+      console.error('CRITICAL: About to create duplicate __id', newId, 'when adding new class with CRN', crn);
+    }
+    allRows.push(recNew);
+    crns.add(crn);
+    subjects.add(subj);
+    courses.add(String(courseRaw).padStart(3,'0'));
+    crnToMeta.set(crn, { courseLabel: String(courseRaw).padStart(3,'0'), campusLabel: campus });
+    identifyLabsByCrnDuration(); // Re-identify labs after adding new class
+    buildDoubleGroups();
+    render();
+    byId('newClassCard').classList.add('hidden');
+  });
+  byId('closeCsvEditor').addEventListener('click', ()=>{
+    byId('editTableCard').classList.add('hidden');
+  });
+  byId('saveCsvEdits').addEventListener('click', ()=>{
+    applyCsvEdits();
+    buildCsvEditor(); // refresh table with normalized values
+    buildInstructorChips(); // Rebuild instructor chips in case instructors were edited
+    // Save to localStorage after edits
+    try{ localStorage.setItem('sv_saved_schedule', JSON.stringify(allRows)); }catch(e){}
+  });
+  byId('exportCsv').addEventListener('click', ()=>{
+    exportCsv();
+  });
+
+  // ----- Print -----
+  byId("printSchedule").addEventListener("click", ()=>{
+    const mono = byId("printMonochrome").checked;
+    const bodyEl = document.body;
+    if(mono) bodyEl.classList.add('print-mono'); else bodyEl.classList.remove('print-mono');
+    // Reduce vertical density for print by adjusting PX_PER_HOUR and re-rendering
+    const original = PX_PER_HOUR;
+    PX_PER_HOUR = Math.round(original * 0.65);
+    render();
+    // Slight delay to ensure layout updates before printing
+    setTimeout(()=>{
+      window.print();
+      // Restore scale and re-render for on-screen view
+      PX_PER_HOUR = original;
+      render();
+    }, 50);
+  });
+
+  // Ensure temporary print styles are cleared when the print dialog closes
+  window.addEventListener('afterprint', () => {
+    document.body.classList.remove('print-mono');
+    if(PX_PER_HOUR !== DEFAULT_PX_PER_HOUR){
+      PX_PER_HOUR = DEFAULT_PX_PER_HOUR;
+      render();
+    }
+  });
+
+  byId("undoCrn").addEventListener("click", ()=>{
+    const last = state.undoStack.pop();
+    if(!last) return;
+    if(last.type === "add"){
+      state.selectedCrns.delete(last.crn);
+    }else if(last.type === "remove"){
+      state.selectedCrns.add(last.crn);
+    }
+    if(state.selectedCrns.size === 0){ state.crnAllow.clear(); }
+    else { state.crnAllow = new Set(state.selectedCrns); }
+    buildSelectedCrnChips();
+    buildCRNSelect();
+    render();
+  });
+
+  byId("clearSelectedCrns").addEventListener("click", ()=>{
+    state.selectedCrns.clear();
+    state.crnAllow.clear();
+    state.undoStack.push({ type:"clear" });
+    buildSelectedCrnChips();
+    buildCRNSelect();
+    render();
+  });
+
+  // Apply/Revert editor actions
+  // (Removed legacy apply/revert and helper)
+
+  // ----- Theme Toggle -----
+  function applySavedTheme(){
+    const saved = localStorage.getItem('sv_theme') || 'dark';
+    const light = saved === 'light';
+    document.body.classList.toggle('theme-light', light);
+    byId('toggleLight').checked = light;
+  }
+  applySavedTheme();
+  byId('toggleLight').addEventListener('change', (e)=>{
+    const light = e.target.checked;
+    document.body.classList.toggle('theme-light', light);
+    localStorage.setItem('sv_theme', light ? 'light' : 'dark');
+  });
+
+  // Load saved schedule prompt
+  try{
+    const saved = localStorage.getItem('sv_saved_schedule');
+    if(saved){
+      setTimeout(()=>{
+        if(confirm('Load previously saved schedule from this browser?')){
+          const arr = JSON.parse(saved);
+          if(Array.isArray(arr)){
+            allRows = arr;
+            // Rebuild sets and maps
+            campuses = new Set(); crns = new Set(); courses = new Set(); subjects = new Set(); crnToMeta.clear();
+            // Find the maximum __id to set nextRowId correctly
+            let maxId = 0;
+            for(const r of allRows){
+              campuses.add((r.Campus||'').toUpperCase());
+              crns.add(r.CRN);
+              subjects.add((r.Subject||'').toUpperCase());
+              const courseNumLbl = String(r.Course).padStart(3,'0');
+              if(courseNumLbl) courses.add(courseNumLbl);
+              crnToMeta.set(r.CRN, { courseLabel: courseNumLbl, campusLabel: (r.Campus||'').toUpperCase(), subjectLabel: (r.Subject||'').toUpperCase() });
+              if(r.__id && r.__id > maxId) maxId = r.__id;
+              if(!r.__id) r.__id = ++nextRowId;
+            }
+            // Set nextRowId to be higher than any existing __id
+            if(maxId >= nextRowId) nextRowId = maxId + 1;
+            console.log('Restored from localStorage:', allRows.length, 'rows, nextRowId set to:', nextRowId);
+            identifyLabsByCrnDuration(); // Re-identify labs after restoring from localStorage
+            buildCampusChips(); buildSubjectChips(); buildCourseChips(); buildInstructorChips(); buildDoubleGroups(); buildCRNSelect(); buildSelectedCrnChips(); render();
+          }
+        }
+      }, 100);
+    }
+  }catch(e){}
+
+  // Initial empty boards
+  clearBoards();
+  // Replace with full base schedules
+  boards.lectures.innerHTML = "";
+  boards.JM219.innerHTML = "";
+  boards.JM220.innerHTML = "";
+  boards.JM221.innerHTML = "";
+  boards.JM119.innerHTML = "";
+  boards.JM120.innerHTML = "";
+  boards.JM121.innerHTML = "";
+  boards.JM122.innerHTML = "";
+  boards.JM123.innerHTML = "";
+  boards.TCCB228.innerHTML = "";
+  boards.HACE77.innerHTML = "";
+  buildBaseSchedule(boards.lectures);
+  buildBaseSchedule(boards.JM219);
+  buildBaseSchedule(boards.JM220);
+  buildBaseSchedule(boards.JM221);
+  buildBaseSchedule(boards.JM119);
+  buildBaseSchedule(boards.JM120);
+  buildBaseSchedule(boards.JM121);
+  buildBaseSchedule(boards.JM122);
+  buildBaseSchedule(boards.JM123);
+  buildBaseSchedule(boards.TCCB228);
+  buildBaseSchedule(boards.HACE77);
+})();
+</script>
+</body>
+</html>
